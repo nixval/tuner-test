@@ -1,28 +1,18 @@
 #!/usr/bin/env bash
 # =============================================================================
-# DMS SHELL KILL
+# DMS KILL - Quickshell DMS
 # =============================================================================
-# Stops: DMS (Quickshell), quickshell
+# Stops: Quickshell DMS
 # =============================================================================
 
-echo "Stopping DMS shell (Quickshell-based)..."
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/../lib/paths.sh" 2>/dev/null || true
+source "$SCRIPT_DIR/../lib/helpers.sh" 2>/dev/null || true
 
-# Stop DMS via systemd
-if systemctl --user is-active dms.service >/dev/null 2>&1; then
-    echo "  → Stopping DMS (systemd)"
-    systemctl --user disable --now dms.service 2>/dev/null
-elif pgrep -f "quickshell.*dms" >/dev/null; then
-    echo "  → Stopping DMS (manual)"
-    pkill -f "quickshell.*dms" 2>/dev/null
-else
-    echo "  ✓ DMS not running"
-fi
+echo "Stopping DMS (Quickshell DMS)..."
 
-# Stop any quickshell instances
-if pgrep -x "quickshell" >/dev/null; then
-    echo "  → Stopping quickshell"
-    pkill -x quickshell 2>/dev/null
-fi
+# Stop DMS via safe_systemctl wrapper
+safe_systemctl stop dms.service
 
-echo "DMS shell stopped successfully"
+echo " ✓ DMS stopped"
 exit 0

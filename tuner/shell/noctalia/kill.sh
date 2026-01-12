@@ -1,35 +1,18 @@
 #!/usr/bin/env bash
 # =============================================================================
-# NOCTALIA SHELL KILL
+# NOCTALIA SHELL - Kill Script
 # =============================================================================
-# Stops: Quickshell Noctalia, mako
+# Stops: Quickshell Noctalia
 # =============================================================================
 
-echo "Stopping Noctalia shell..."
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/../lib/paths.sh" 2>/dev/null || true
+source "$SCRIPT_DIR/../lib/helpers.sh" 2>/dev/null || true
 
-# Stop Noctalia
-if systemctl --user is-active noctalia.service >/dev/null 2>&1; then
-    echo "  → Stopping Noctalia"
-    systemctl --user disable --now noctalia.service 2>/dev/null
-elif pgrep -f "quickshell.*noctalia" >/dev/null; then
-    echo "  → Stopping Noctalia (manual)"
-    pkill -f "quickshell.*noctalia" 2>/dev/null
-else
-    echo "  ✓ Noctalia not running"
-fi
+echo "Stopping Noctalia (Quickshell)..."
 
-# Stop quickshell
-if pgrep -x "quickshell" >/dev/null; then
-    echo "  → Stopping quickshell"
-    pkill -x quickshell 2>/dev/null
-fi
+# Stop Noctalia via safe_systemctl wrapper
+safe_systemctl stop noctalia.service
 
-# Stop mako
-if pgrep -x "mako" >/dev/null; then
-    echo "  → Stopping mako"
-    makoctl dismiss --all 2>/dev/null || true
-    pkill -x mako 2>/dev/null || true
-fi
-
-echo "Noctalia shell stopped successfully"
+echo " ✓ Noctalia stopped"
 exit 0
