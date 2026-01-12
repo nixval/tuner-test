@@ -3,7 +3,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/paths.sh" 2>/dev/null || true
-CONFIG_FILE="$HYPR_TUNE_STATE/rounding.conf"
+CONFIG_FILE="$STATE_DIR/rounding.conf"
 SELF_PATH="$SCRIPT_DIR/rounding.sh"
 # --- BACKGROUND WORKER ---
 if [ "$1" == "--save-worker" ]; then

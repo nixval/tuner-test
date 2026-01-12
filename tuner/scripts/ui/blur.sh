@@ -3,7 +3,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/paths.sh" 2>/dev/null || true
-CONFIG_FILE="$HYPR_TUNE_STATE/blur.conf"
+CONFIG_FILE="$STATE_DIR/blur.conf"
 SELF_PATH="$SCRIPT_DIR/blur.sh"
 # ------------------------------------------------------------------------------
 # 1. BACKGROUND WORKER

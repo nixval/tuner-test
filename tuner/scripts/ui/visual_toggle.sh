@@ -3,7 +3,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/paths.sh" 2>/dev/null || true
-CONFIG_FILE="$HYPR_TUNE_STATE/visuals.conf"
+CONFIG_FILE="$STATE_DIR/visuals.conf"
 
 # Ensure config file exists
 if [ ! -f "$CONFIG_FILE" ]; then
