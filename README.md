@@ -5,145 +5,113 @@ Dynamic Hyprland configuration manager with shell switching, theme profiles, and
 ## Quick Start
 
 ```bash
-# Clone and setup
 git clone <repo-url> ~/.config/hypr/tuner
 cd ~/.config/hypr/tuner
 bash scripts/init.sh
-
-# Make executable
 chmod +x scripts/**/*.sh shell/*/*.sh
-
-# Test
-bash test_suite.sh
 ```
 
 ## Add to Hyprland Config
 
-Add to your `~/.config/hypr/hyprland.conf`:
+Add these TWO lines to your `~/.config/hypr/hyprland.conf` (anywhere):
 
 ```conf
-# Source all tuner configs (bottom of file)
-source = ~/.config/hypr/tuner/state/shell.conf
-source = ~/.config/hypr/tuner/state/gaps.conf
-source = ~/.config/hypr/tuner/state/opacity.conf
-source = ~/.config/hypr/tuner/state/blur.conf
-source = ~/.config/hypr/tuner/state/animations.conf
-source = ~/.config/hypr/tuner/state/border.conf
+$tuner = ~/.config/hypr/tuner
+source = $tuner/tune.conf
 ```
+
+That's it! Works from any directory.
 
 ## Keybindings
 
-Add these useful keybindings:
+### Core Features
+
+| Shortcut | Action |
+|----------|--------|
+| `Super + Shift + S` | Shell switcher GUI |
+| `Super + Shift + G` | Gaps (window spacing) |
+| `Super + Shift + O` | Opacity (transparency) |
+| `Super + Shift + B` | Blur effects |
+| `Super + Shift + Z` | Zen mode (focus) |
+| `Super + Shift + T` | Theme profiles |
+| `Super + Shift + V` | Toggle animations/blur/shadows |
+
+### Setup in hyprland.conf
 
 ```conf
-$mainMod SHIFT + G = exec ~/.config/hypr/tuner/scripts/ui/gaps.sh
-$mainMod SHIFT + O = exec ~/.config/hypr/tuner/scripts/ui/opacity.sh
-$mainMod SHIFT + B = exec ~/.config/hypr/tuner/scripts/ui/blur.sh
-$mainMod SHIFT + Z = exec ~/.config/hypr/tuner/scripts/ui/zenmode.sh
-$mainMod SHIFT + T = exec ~/.config/hypr/tuner/scripts/ui/theme_profile.sh
-$mainMod SHIFT + S = exec ~/.config/hypr/tuner/scripts/shell/shell.sh list
+# Add these bindings
+$mainMod = SUPER
+
+$mainMod SHIFT + S = exec python3 $tuner/scripts/shell/shell_gui.py
+$mainMod SHIFT + G = exec $tuner/scripts/ui/gaps.sh
+$mainMod SHIFT + O = exec $tuner/scripts/ui/opacity.sh
+$mainMod SHIFT + B = exec $tuner/scripts/ui/blur.sh
+$mainMod SHIFT + Z = exec $tuner/scripts/ui/zenmode.sh
+$mainMod SHIFT + T = exec $tuner/scripts/ui/theme_profile.sh
+$mainMod SHIFT + V = exec $tuner/scripts/ui/visual_toggle.sh
 ```
 
 ## Features
 
 | Feature | What it does |
 |---------|--------------|
+| **Shell Switcher** | Switch between different shell setups |
 | **Gaps** | Adjust window spacing |
 | **Opacity** | Change window transparency |
 | **Blur** | Control blur effects |
-| **Borders** | Size, rounding, color |
 | **Zen Mode** | Focus mode (minimal distractions) |
 | **Visual Toggle** | Toggle animations/blur/shadows |
-| **Layout** | Switch between dwindle/master |
 | **Theme Profiles** | Save & load themes |
-| **Shell Switching** | Default, DMS, Noctalia shells |
 
 ## Shell Switching
 
-```bash
-# List shells
-~/.config/hypr/tuner/scripts/shell/shell.sh list
+Click the shell switcher GUI or use commands:
 
-# Switch to DMS
-~/.config/hypr/tuner/scripts/shell/shell.sh switch dms
-
-# Switch back to default
-~/.config/hypr/tuner/scripts/shell/shell.sh switch default
-
-# GUI selector
-python3 ~/.config/hypr/tuner/scripts/shell/shell_gui.py
 ```
+List shells → Pick one → Auto applies
+```
+
+Available shells:
+- **Default** - Waybar + Mako (stable, daily use)
+- **DMS** - Quickshell-based (modern, widgets)
+- **Noctalia** - Quickshell dark theme (minimal)
 
 ## Dependencies
 
-### Required
-- `hyprctl` - Hyprland control
-- `jq` - JSON parser
-- `bc` - Calculator
-- `notify-send` - Notifications
+**Required:**
+- `hyprctl`, `jq`, `bc`, `notify-send`
 
-### Optional (for full features)
-- `rofi` - UI menus (has CLI fallback)
-- `python3 + python-gobject` - Python GUI
+**Optional:**
+- `python3 + python-gobject` - For GUI features
 - `pamixer` - Volume control
 - `brightnessctl` - Brightness control
 - `waybar`, `mako`, `swww` - Default shell
 - `quickshell` - DMS/Noctalia shells
 
-## Usage
+## GUI Features
 
-All features work with keybindings or CLI:
+### Settings GUI
+Python-based GUI with sliders for all settings:
+- Gaps, opacity, blur, borders
+- Layout switching
+- Animation presets
 
-```bash
-# Gaps
-gaps.sh                # Open menu
-gaps.sh set 10         # Set gap to 10
-gaps.sh reset          # Reset to default
-
-# Opacity
-opacity.sh set 85      # Set opacity to 85%
-
-# Blur
-blur.sh set 5          # Set blur strength
-blur.sh toggle         # Toggle on/off
-
-# Zen mode
-zenmode.sh            # Toggle zen mode
-
-# Visual toggle
-visual_toggle.sh       # Toggle anim/blur/shadows
-
-# Theme profiles
-theme_profile.sh list          # List profiles
-theme_profile.sh save mytheme  # Save current
-theme_profile.sh load mytheme # Load profile
-
-# Layout
-layout.sh              # Switch layouts (dwindle/master)
-```
-
-## Available Shells
-
-- **default** - Waybar + Mako + swww (stable)
-- **dms** - Quickshell-based (experimental)
-- **noctalia** - Quickshell + Mako (experimental)
+### Shell Switcher GUI
+Visual selector to switch between shells with one click.
 
 ## Troubleshooting
 
 **Settings not applying?**
-- Reload Hyprland: `hyprctl reload`
-- Check configs are sourced in hyprland.conf
+- Run: `hyprctl reload`
 
 **Shell won't start?**
-- Check status: `~/.config/hypr/tuner/scripts/shell/shell.sh status`
+- Check status in shell GUI
 - View logs: `cat ~/.config/hypr/tuner/state/shell.log`
-
-**Script not found?**
-- Make sure scripts are executable: `chmod +x ~/.config/hypr/tuner/scripts/**/*.sh`
 
 **Test installation:**
 ```bash
-bash ~/.config/hypr/tuner/test_suite.sh
+cd ~/.config/hypr/tuner
+bash test_suite.sh
 ```
 
 ## Documentation
