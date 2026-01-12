@@ -5,7 +5,7 @@ Dynamic Hyprland configuration manager with shell switching, theme profiles, and
 ## Quick Start
 
 ```bash
-git clone <repo-url> ~/.config/hypr/tuner
+git clone https://github.com/nixval/hyprland-tuner.git ~/.config/hypr/tuner
 cd ~/.config/hypr/tuner
 bash scripts/init.sh
 chmod +x scripts/**/*.sh shell/*/*.sh
