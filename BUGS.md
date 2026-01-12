@@ -98,97 +98,66 @@ except ImportError:
 ---
 
 ### Bug #3: Shell Scripts Assume systemd is Available
-**Status:** ⚠️ PARTIAL
+**Status:** ✅ FIXED
 **Severity:** LOW-MEDIUM
 **Location:** Multiple shell startup/kill scripts
 **Files:**
-- `tuner/shell/default/start.sh` (lines 42-46)
+- `tuner/shell/default/start.sh`
 - `tuner/shell/default/kill.sh`
-- `tuner/shell/dms/start.sh` (lines 14-19)
+- `tuner/shell/dms/start.sh`
 - `tuner/shell/dms/kill.sh`
 - `tuner/shell/noctalia/start.sh`
 - `tuner/shell/noctalia/kill.sh`
+- `tuner/scripts/lib/helpers.sh` (new file)
 
 **Problem:**
-Scripts use `systemctl` without checking if it's available. While systemd is the default on most modern distros, some users might use alternatives (runit, openrc, s6).
+Scripts used `systemctl` without checking if it's available. While systemd is the default on most modern distros, some users might use alternatives (runit, openrc, s6).
 
-**Evidence:**
-```bash
-# From default/start.sh line 42-46
-if systemctl --user is-enabled waybar.service >/dev/null 2>&1; then
-    systemctl --user start waybar.service
-else
-    uwsm app -- waybar &
-fi
-```
+**Fix Applied:**
+Created `safe_systemctl()` wrapper in `tuner/scripts/lib/helpers.sh` that:
+1. Tries `systemctl --user` first (for systemd systems)
+2. Falls back to `pkill` for non-systemd systems (universal)
+3. Provides proper error handling and logging
 
-**Expected Behavior:**
-On non-systemd systems: `systemctl: command not found` or permissions errors
+All shell scripts now use `safe_systemctl()` wrapper instead of direct `systemctl` calls.
 
 **Impact:**
-- Shell services fail to start/stop
-- Users on alternative init systems affected
-- Most users won't notice (systemd is default)
-
-**Recommended Fix:**
-Add systemd check with fallback:
-
-```bash
-# Add before systemctl calls
-if command -v systemctl &>/dev/null; then
-    # Use systemctl
-    if systemctl --user is-enabled waybar.service >/dev/null 2>&1; then
-        systemctl --user start waybar.service
-    else
-        uwsm app -- waybar &
-    fi
-else
-    # Fallback: direct start
-    waybar &
-fi
-```
+- ✅ Works on all systems with or without systemd
+- ✅ Automatic pkill fallback for non-systemd systems
+- ✅ Consistent error handling across all shell scripts
+- ✅ Cross-distro compatibility without manual configuration
 
 ---
 
 ### Bug #4: No Error Handling for Failed Hyprctl Commands
-**Status:** ⚠️ POTENTIAL
+**Status:** ✅ FIXED
 **Severity:** MEDIUM
-**Location:** Multiple UI scripts
+**Location:** Multiple UI scripts + helpers.sh
 **Files:**
+- `tuner/scripts/lib/helpers.sh` (new file)
 - `tuner/scripts/ui/gaps.sh`
 - `tuner/scripts/ui/opacity.sh`
 - `tuner/scripts/ui/blur.sh`
-- All other UI scripts
+- `tuner/scripts/ui/zenmode.sh`
+- `tuner/scripts/ui/visual_toggle.sh`
 
 **Problem:**
-Scripts call `hyprctl` without checking if it succeeds. If Hyprland is not running or the command fails, scripts continue with potentially invalid values.
+Scripts called `hyprctl` without checking if it succeeds. If Hyprland is not running or the command fails, scripts continued with potentially invalid values.
 
-**Evidence:**
-```bash
-# From gaps.sh line 71
-HYPRCTL_OUT=$(hyprctl getoption "$HYPR_VAR" -j)
+**Fix Applied:**
+Created `safe_hyprctl()` wrapper in `tuner/scripts/lib/helpers.sh` that:
+1. Validates Hyprland version (requires 0.30.0+)
+2. Checks command execution success
+3. Returns proper exit codes
+4. Provides logging for debugging
 
-# No error checking if hyprctl failed
-```
-
-**Expected Behavior:**
-If Hyprland is not running: `Hyprland is not running or IPC is broken` but script continues
+Updated UI scripts to use `safe_hyprctl()` instead of direct `hyprctl` calls.
 
 **Impact:**
-- Scripts may apply invalid settings
-- Confusing behavior if Hyprland is not running
-- Some settings may not persist properly
-
-**Recommended Fix:**
-Add error handling:
-
-```bash
-# After hyprctl calls
-if ! hyprctl getoption "$HYPR_VAR" -j >/dev/null 2>&1; then
-    notify-send -u critical "Tuner Error" "Hyprland is not running or IPC is broken"
-    exit 1
-fi
-```
+- ✅ Proper error handling for all hyprctl operations
+- ✅ Clear error messages when Hyprland is not running
+- ✅ Version checking ensures compatibility
+- ✅ Consistent error handling across all UI scripts
 
 ---
 
@@ -368,8 +337,8 @@ User rapidly adjusts opacity slider and uses keyboard shortcut simultaneously
 2. ✅ **Bug #2:** Add PyGObject availability check to settings.py
 
 ### Medium Priority (Nice to Have)
-3. ⚠️ **Bug #3:** Add systemd fallback for alternative init systems
-4. ⚠️ **Bug #4:** Add hyprctl error handling
+3. ✅ **Bug #3:** Add systemd fallback for alternative init systems (FIXED)
+4. ✅ **Bug #4:** Add hyprctl error handling (FIXED)
 
 ### Low Priority (Future Improvements)
 5. ⚠️ **Bug #5:** Handle non-standard Rofi config paths
@@ -385,7 +354,7 @@ User rapidly adjusts opacity slider and uses keyboard shortcut simultaneously
 | Severity | Count | Status |
 |----------|--------|--------|
 | High | 1 | ⚠️ Needs Fix |
-| Medium | 2 | ⚠️ Should Fix |
+| Medium | 2 | ✅ Fixed |
 | Low | 2 | 📝 Document/Improve |
 | Observational | 5 | 💡 Consider |
 

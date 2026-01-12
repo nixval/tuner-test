@@ -425,6 +425,7 @@ systemctl --version
 - Starting/stopping services
 
 **Used In:**
+- `tuner/scripts/lib/helpers.sh` - safe_systemctl wrapper
 - `tuner/shell/default/start.sh`
 - `tuner/shell/default/kill.sh`
 - `tuner/shell/dms/start.sh`
@@ -432,7 +433,7 @@ systemctl --version
 - `tuner/shell/noctalia/start.sh`
 - `tuner/shell/noctalia/kill.sh`
 
-**Fallback:** Without systemd, shell services must be managed manually
+**Fallback:** All shell scripts use a `safe_systemctl()` wrapper that automatically falls back to `pkill` on non-systemd systems. This ensures cross-distro compatibility without manual configuration.
 
 ---
 
