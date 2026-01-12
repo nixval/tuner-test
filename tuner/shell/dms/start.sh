@@ -7,18 +7,18 @@
 # This script ONLY starts services. Stopping other shells is handled by switcher
 # =============================================================================
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/../lib/paths.sh" 2>/dev/null || true
+source "$SCRIPT_DIR/../lib/helpers.sh" 2>/dev/null || true
+
 echo "Starting DMS shell (Quickshell-based)..."
 
-# Start DMS via systemd
+# Start DMS via safe_systemctl wrapper
 if ! pgrep -f "quickshell.*dms" >/dev/null; then
-    echo "  → Starting DMS (systemd)"
-    systemctl --user enable --now dms.service 2>/dev/null || {
-        echo "  ⚠ Failed to start DMS service"
-        echo "    (make sure dms.service exists in ~/.config/systemd/user/)"
-        exit 1
-    }
+	echo "  → Starting DMS"
+	safe_systemctl enable --now dms.service || exit 1
 else
-    echo "  ✓ DMS already running"
+	echo "  ✓ DMS already running"
 fi
 
 echo "DMS shell started successfully"
