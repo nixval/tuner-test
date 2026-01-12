@@ -182,11 +182,11 @@ else
 	test_fail "shell.sh has syntax errors"
 fi
 
-test_start "Test shell_gui.sh bash syntax"
-if bash -n "tuner/scripts/shell/shell_gui.sh" 2>&1; then
+test_start "Test shell_gui.py Python syntax"
+if python3 -m py_compile "tuner/scripts/shell/shell_gui.py" 2>&1; then
 	test_pass
 else
-	test_fail "shell_gui.sh has syntax errors"
+	test_fail "shell_gui.py has syntax errors"
 fi
 
 test_start "Test paths.sh bash syntax"
