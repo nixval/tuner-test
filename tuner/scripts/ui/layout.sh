@@ -1,97 +1,332 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# HYPRLAND LAYOUT SWITCHER (MINIMAL)
+# HYPRLAND LAYOUT SWITCHER WITH PLUGIN SUPPORT
 # ==============================================================================
+# Supports: dwindle, master, scrolling (hyprscrolling), hy3
 # Usage:
-#   ./layout.sh --next          (Toggle Dwindle <-> Master)
-#   ./layout.sh --set dwindle   (Force Dwindle)
-#   ./layout.sh --set master    (Force Master)
+#   ./layout.sh --next              (Cycle to next available layout)
+#   ./layout.sh --set <layout>      (Force specific layout)
+#   ./layout.sh --list              (List all available layouts)
+#   ./layout.sh --status            (Show current layout status)
+# ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/paths.sh" 2>/dev/null || true
 
 LAYOUT_CONF="$STATE_DIR/layout.conf"
+LAYOUT_DIR="$TUNER_DIR/layout"
 
-# 1. Available Layouts (Minimal)
-# Uncomment "scrolling" or "hy3" if you install those plugins later.
-LAYOUTS=(
-	"dwindle"
-	"master"
-	# "scrolling"
-	# "hy3"
+# ==============================================================================
+# LAYOUT DEFINITIONS
+# ==============================================================================
+declare -A LAYOUTS=(
+	["dwindle"]="builtin"
+	["master"]="builtin"
+	["scrolling"]="hyprscrolling"
+	["hy3"]="hy3"
 )
 
-# 2. Parse Arguments
-ACTION=""
-TARGET=""
+# ==============================================================================
+# PLUGIN CHECKING
+# ==============================================================================
 
-while [[ "$#" -gt 0 ]]; do
-	case $1 in
-	--next) ACTION="next" ;;
-	--set)
-		ACTION="set"
-		TARGET="$2"
-		shift
-		;;
-	*)
-		echo "Usage: $0 --next | --set <layout>"
-		exit 1
-		;;
+check_plugin() {
+	local plugin="$1"
+
+	case "$plugin" in
+		hyprscrolling)
+			# Check if hyprscrolling is installed and enabled
+			if hyprctl plugins | grep -q "hyprscrolling"; then
+				# Check if enabled in state.toml
+				local state_file="/var/cache/hyprpm/*/state.toml"
+				if grep -A 2 "hyprscrolling]" $state_file 2>/dev/null | grep -q "enabled = true"; then
+					return 0
+				fi
+			fi
+			return 1
+			;;
+		hy3)
+			# Check if hy3 is installed and enabled
+			if hyprctl plugins | grep -q "hy3"; then
+				local state_file="/var/cache/hyprpm/*/state.toml"
+				if [ -f "$state_file" ] && grep -A 2 "hy3]" "$state_file" 2>/dev/null | grep -q "enabled = true"; then
+					return 0
+				fi
+			fi
+			return 1
+			;;
 	esac
-	shift
-done
 
-# 3. Helper: Get Current Index
-get_index() {
-	local current=$1
-	for i in "${!LAYOUTS[@]}"; do
-		if [[ "${LAYOUTS[$i]}" == "$current" ]]; then
-			echo "$i"
-			return
-		fi
-	done
-	echo "0" # Default to 0 if unknown
+	return 1
 }
 
-# 4. Determine New Layout
-CURRENT=$(hyprctl getoption general:layout -j | jq -r '.str')
-CURRENT_IDX=$(get_index "$CURRENT")
-TOTAL=${#LAYOUTS[@]}
+get_available_layouts() {
+	local available=()
 
-if [ "$ACTION" == "set" ]; then
-	# Validasi input target
-	VALID=0
-	for l in "${LAYOUTS[@]}"; do
-		if [[ "$l" == "$TARGET" ]]; then
-			VALID=1
+	# Always include built-in layouts
+	available+=("dwindle")
+	available+=("master")
+
+	# Check plugin-based layouts
+	if check_plugin "hyprscrolling"; then
+		available+=("scrolling")
+	fi
+
+	if check_plugin "hy3"; then
+		available+=("hy3")
+	fi
+
+	echo "${available[@]}"
+}
+
+is_layout_available() {
+	local layout="$1"
+	local plugin="${LAYOUTS[$layout]}"
+
+	if [ "$plugin" = "builtin" ]; then
+		return 0
+	fi
+
+	check_plugin "$plugin"
+}
+
+# ==============================================================================
+# LAYOUT SWITCHING
+# ==============================================================================
+
+get_current_layout() {
+	hyprctl getoption general:layout -j | jq -r '.str' 2>/dev/null || echo "dwindle"
+}
+
+switch_layout() {
+	local new_layout="$1"
+
+	# Validate layout availability
+	if ! is_layout_available "$new_layout"; then
+		local plugin="${LAYOUTS[$new_layout]}"
+		notify-send -u critical "Layout Error" \
+			"Layout '$new_layout' is not available.\nRequired plugin '$plugin' is not installed or disabled."
+		exit 1
+	fi
+
+	local current_layout=$(get_current_layout)
+
+	if [ "$current_layout" = "$new_layout" ]; then
+		notify-send -u low "Layout" "Already using $new_layout"
+		return 0
+	fi
+
+	# Disable all layout plugins first
+	disable_all_layout_plugins
+
+	# Enable the plugin if needed
+	local plugin="${LAYOUTS[$new_layout]}"
+	if [ "$plugin" != "builtin" ]; then
+		enable_plugin "$plugin"
+	fi
+
+	# Switch layout
+	echo ":: Switching to: $new_layout"
+
+	# Save state
+	if [ ! -f "$LAYOUT_CONF" ]; then touch "$LAYOUT_CONF"; fi
+	echo "general:layout = $new_layout" >"$LAYOUT_CONF"
+
+	# Source layout-specific keybinds
+	source_layout_keybinds "$new_layout"
+
+	# Apply layout
+	hyprctl reload
+
+	notify-send -u low -t 1500 "Layout" "Switched to: ${new_layout^^}"
+}
+
+source_layout_keybinds() {
+	local layout="$1"
+	local layout_file="$LAYOUT_DIR/${layout}.conf"
+
+	if [ -f "$layout_file" ]; then
+		# Create symlink or copy to state directory
+		# This will be sourced by tune.conf
+		cp "$layout_file" "$STATE_DIR/layout_keybinds.conf"
+
+		log "Loaded layout keybinds from: $layout_file"
+	else
+		log warn "Layout keybinds file not found: $layout_file"
+		# Create minimal default
+		cat > "$STATE_DIR/layout_keybinds.conf" << EOF
+# Layout-specific keybinds for: $layout
+# Auto-generated by layout.sh
+# Source file not found: $layout_file
+EOF
+	fi
+}
+
+# ==============================================================================
+# PLUGIN MANAGEMENT
+# ==============================================================================
+
+disable_all_layout_plugins() {
+	# Disable hy3
+	if check_plugin "hy3"; then
+		local hy3_state="/var/cache/hyprpm/*/state.toml"
+		sed -i 's/enabled = true/enabled = false/' "$hy3_state" 2>/dev/null || true
+	fi
+
+	# Disable hyprscrolling
+	if check_plugin "hyprscrolling"; then
+		local scroll_state="/var/cache/hyprpm/*/state.toml"
+		sed -i '/^\[hyprscrolling\]/,/^\[/ s/enabled = true/enabled = false/' "$scroll_state" 2>/dev/null || true
+	fi
+}
+
+enable_plugin() {
+	local plugin="$1"
+
+	case "$plugin" in
+		hy3)
+			local hy3_state="/var/cache/hyprpm/*/state.toml"
+			if [ -f "$hy3_state" ]; then
+				sed -i 's/enabled = false/enabled = true/' "$hy3_state"
+			fi
+			;;
+		hyprscrolling)
+			local scroll_state="/var/cache/hyprpm/*/state.toml"
+			if [ -f "$scroll_state" ]; then
+				sed -i '/^\[hyprscrolling\]/,/^\[/ s/enabled = false/enabled = true/' "$scroll_state"
+			fi
+			;;
+	esac
+
+	# Reload hyprpm to apply plugin changes
+	if command -v hyprpm &>/dev/null; then
+		hyprpm reload 2>/dev/null || true
+	fi
+}
+
+# ==============================================================================
+# COMMANDS
+# ==============================================================================
+
+next_layout() {
+	local current_layout=$(get_current_layout)
+	local available=($(get_available_layouts))
+
+	# Find current index
+	local current_idx=-1
+	for i in "${!available[@]}"; do
+		if [ "${available[$i]}" = "$current_layout" ]; then
+			current_idx=$i
 			break
 		fi
 	done
 
-	if [ "$VALID" -eq 1 ]; then
-		NEW_LAYOUT=$TARGET
-	else
-		notify-send -u critical "Layout Error" "Invalid layout: $TARGET"
-		exit 1
+	# If current not found or is last, go to first
+	local next_idx=$(((current_idx + 1) % ${#available[@]}))
+	local next_layout="${available[$next_idx]}"
+
+	switch_layout "$next_layout"
+}
+
+show_status() {
+	local current_layout=$(get_current_layout)
+	local available=($(get_available_layouts))
+	local plugin="${LAYOUTS[$current_layout]}"
+
+	echo -e "${BLUE}Layout Status${NC}\n"
+	echo -e "${YELLOW}Current Layout:${NC} $current_layout"
+	echo -e "${YELLOW}Plugin Type:${NC} $plugin"
+	echo -e "${YELLOW}Available Layouts:${NC} ${available[*]}"
+	echo
+
+	# Check plugin status
+	if [ "$plugin" != "builtin" ]; then
+		if check_plugin "$plugin"; then
+			echo -e "${GREEN}✓ Plugin '$plugin' is active${NC}"
+		else
+			echo -e "${RED}✗ Plugin '$plugin' is not available${NC}"
+		fi
 	fi
 
-elif [ "$ACTION" == "next" ]; then
-	# Cycle logic
-	NEW_IDX=$(((CURRENT_IDX + 1) % TOTAL))
-	NEW_LAYOUT=${LAYOUTS[$NEW_IDX]}
-fi
+	echo
+	echo -e "${YELLOW}Layout Config:${NC} $LAYOUT_CONF"
+	echo -e "${YELLOW}Layout Keybinds:${NC} $STATE_DIR/layout_keybinds.conf"
+}
 
-# 5. Apply & Persist
-if [ "$NEW_LAYOUT" != "$CURRENT" ]; then
-	echo ":: Switching to: $NEW_LAYOUT"
+show_list() {
+	local available=($(get_available_layouts))
 
-	# Save State
-	if [ ! -f "$LAYOUT_CONF" ]; then touch "$LAYOUT_CONF"; fi
-	echo "general:layout = $NEW_LAYOUT" >"$LAYOUT_CONF"
+	echo -e "${BLUE}Available Layouts:${NC}\n"
 
-	# Apply
-	hyprctl reload
-	notify-send -u low -t 1500 "Layout" "Switched to: ${NEW_LAYOUT^^}"
-else
-	echo ":: Already on $NEW_LAYOUT"
-fi
+	for layout in "${available[@]}"; do
+		local plugin="${LAYOUTS[$layout]}"
+		local current_layout=$(get_current_layout)
+
+		if [ "$layout" = "$current_layout" ]; then
+			echo -e "  ${GREEN}● $layout${NC} ${YELLOW}(active, plugin: $plugin)${NC}"
+		else
+			echo -e "    $layout (plugin: $plugin)"
+		fi
+	done
+	echo
+}
+
+show_help() {
+	cat << EOF
+${BLUE}LAYOUT MANAGER${NC}
+${GREEN}Usage:${NC} $0 [command] [options]
+
+${YELLOW}Commands:${NC}
+  --next             Cycle to next available layout
+  --set <layout>     Force switch to specific layout
+  --list             List all available layouts
+  --status           Show current layout status
+  help|--help|-h     Show this help
+
+${YELLOW}Available Layouts:${NC}
+  dwindle            Built-in (default)
+  master             Built-in
+  scrolling          Requires hyprscrolling plugin
+  hy3                Requires hy3 plugin
+
+${YELLOW}Examples:${NC}
+  $0 --next
+  $0 --set hy3
+  $0 --status
+
+${YELLOW}Note:${NC} Layout-specific keybinds are automatically loaded from:
+  $LAYOUT_DIR/<layout>.conf
+EOF
+}
+
+# ==============================================================================
+# MAIN
+# ==============================================================================
+
+case "$1" in
+	--next)
+		next_layout
+		;;
+	--set)
+		if [ -z "$2" ]; then
+			echo -e "${RED}Error: Please specify a layout${NC}"
+			show_list
+			exit 1
+		fi
+		switch_layout "$2"
+		;;
+	--list)
+		show_list
+		;;
+	--status)
+		show_status
+		;;
+	help|--help|-h|"")
+		show_help
+		;;
+	*)
+		echo -e "${RED}Error: Unknown command '$1'${NC}\n"
+		show_help
+		exit 1
+		;;
+esac

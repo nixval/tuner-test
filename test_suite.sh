@@ -101,11 +101,9 @@ STATE_FILES=(
 	"border.conf"
 	"rounding.conf"
 	"animations.conf"
-	"border_color.conf"
 	"colors.conf"
 	"zenmode.conf"
 	"flavor.conf"
-	"wallpaper_multimonitor.conf"
 )
 
 test_start "Check all state files exist"
@@ -147,7 +145,7 @@ else
 fi
 
 test_start "Check colors.conf has color definitions"
-if grep -q "rgb(" "tuner/state/colors.conf" && [ $(wc -l <"tuner/state/colors.conf") -gt 10 ]; then
+if grep -q "rgb(" "colors.conf" && [ $(wc -l <"colors.conf") -gt 10 ]; then
 	test_pass
 else
 	test_fail "colors.conf missing or incomplete"

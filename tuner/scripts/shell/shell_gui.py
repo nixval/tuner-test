@@ -28,6 +28,7 @@ class ShellSwitcher:
         self.active_shell = self.get_active_shell()
 
         self.window = Gtk.Window(title="Shell Switcher")
+        self.window.set_wmclass("hyprbase-shell-switcher", "hyprbase-shell-switcher")
         self.window.set_border_width(10)
         self.window.set_default_size(400, 300)
         self.window.connect("destroy", Gtk.main_quit)

@@ -4,13 +4,25 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/paths.sh" 2>/dev/null || true
 CONFIG_FILE="$STATE_DIR/rounding.conf"
+VALUE_FILE="$STATE_DIR/rounding_value.conf"
 SELF_PATH="$SCRIPT_DIR/rounding.sh"
+
 # --- BACKGROUND WORKER ---
 if [ "$1" == "--save-worker" ]; then
     NEW_VAL=$2
     sleep 1.5
     if [ ! -f "$CONFIG_FILE" ]; then touch "$CONFIG_FILE"; fi
     echo "decoration:rounding = $NEW_VAL" > "$CONFIG_FILE"
+
+    # Also write value file for theming (pygobject, rofi, waybar, etc)
+    if [ ! -f "$VALUE_FILE" ]; then touch "$VALUE_FILE"; fi
+    cat > "$VALUE_FILE" << EOF
+# Rounding value for external theming
+# Used by PyGobject GUIs, rofi themes, waybar, etc.
+# Format: KEY = VALUE (easy to parse)
+rounding = $NEW_VAL
+EOF
+
     exit 0
 fi
 
@@ -50,14 +62,19 @@ if [ "$NEW_VAL" -lt "$MIN" ]; then NEW_VAL=$MIN; fi
 # --- APPLY ---
 hyprctl keyword "$HYPR_VAR" "$NEW_VAL"
 
-# Update rofi themes (safe - skips if rofi not installed)
-source "$SCRIPT_DIR/../lib/rofi_theme.sh" 2>/dev/null || true
-update_rofi_themes "$NEW_VAL" 2>/dev/null || true
-
 if [ "$FAST_MODE" == "true" ]; then
     pkill -f "rounding.sh --save-worker"
     nohup "$SELF_PATH" --save-worker "$NEW_VAL" >/dev/null 2>&1 &
 else
+    # Write hyprland config
     echo "decoration:rounding = $NEW_VAL" > "$CONFIG_FILE"
+
+    # Write value file for theming
+    cat > "$VALUE_FILE" << EOF
+# Rounding value for external theming
+# Used by PyGobject GUIs, rofi themes, waybar, etc.
+# Format: KEY = VALUE (easy to parse)
+rounding = $NEW_VAL
+EOF
 fi
 

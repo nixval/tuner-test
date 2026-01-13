@@ -39,8 +39,6 @@ hyprctl --version
 - `tuner/scripts/ui/border_size.sh`
 - `tuner/scripts/ui/rounding.sh`
 - `tuner/scripts/ui/layout.sh`
-- `tuner/scripts/ui/border_color.sh`
-- `tuner/scripts/ui/animation_switcher.sh`
 - `tuner/scripts/ui/visual_toggle.sh`
 - `tuner/scripts/ui/zenmode.sh`
 - `tuner/scripts/ui/theme_profile.sh`

@@ -13,30 +13,6 @@
 
 set -o pipefail
 
-# Color codes for logging
-readonly LOG_ERROR='\033[0;31m'
-readonly LOG_WARN='\033[1;33m'
-readonly LOG_INFO='\033[0;34m'
-readonly LOG_SUCCESS='\033[0;32m'
-readonly LOG_RESET='\033[0m'
-
-# Logging function
-log() {
-	local level="$1"
-	shift
-	local msg="$*"
-	local timestamp
-	timestamp="$(date '+%Y-%m-%d %H:%M:%S')"
-
-	case "$level" in
-	error) echo -e "${timestamp} [${LOG_ERROR}ERROR${LOG_RESET}] $msg" >&2 ;;
-	warn) echo -e "${timestamp} [${LOG_WARN}WARN${LOG_RESET}] $msg" >&2 ;;
-	info) echo -e "${timestamp} [${LOG_INFO}INFO${LOG_RESET}] $msg" >&2 ;;
-	success) echo -e "${timestamp} [${LOG_SUCCESS}SUCCESS${LOG_RESET}] $msg" ;;
-	*) echo -e "${timestamp} [DEBUG] $msg" ;;
-	esac
-}
-
 # Detect base directory (where hyprland.conf is)
 # Priority: 1. HYPR_CONFIG env var, 2. XDG_CONFIG_HOME, 3. ~/.config/hypr/
 if [ -n "$HYPR_CONFIG" ]; then
@@ -49,8 +25,8 @@ fi
 
 # Verify hypr base directory exists
 if [ ! -d "$HYPR_BASE" ]; then
-	log warn "Hyprland config directory not found: $HYPR_BASE"
-	log warn "Will continue, but some features may not work"
+	echo "Warning: Hyprland config directory not found: $HYPR_BASE" >&2
+	echo "Will continue, but some features may not work" >&2
 fi
 
 # Tuner directory (relative to hypr base)
@@ -88,8 +64,8 @@ export STATE_ACTIVE_SHELL STATE_SHELL_CONFIG SHELL_LOG
 export MAKO_CONFIG HYPR_BASE
 export HYPR_TUNE_STATE HYPR_TUNE HYPR_SHELL
 
-# Export logging function for use in other scripts
-export -f log
+# Note: log() function is defined in helpers.sh
+# Source helpers.sh after paths.sh to get logging functionality
 
 # Log successful initialization
 # log info "Tuner paths loaded successfully"
